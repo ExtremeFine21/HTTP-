@@ -1,0 +1,56 @@
+#include <iostream>
+#include <string>
+#include <cstring>
+#include <sys/socket.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+
+using namespace std;
+
+#define PORT 8080
+
+int main() {
+    int server_fd, client_socket;
+    struct sockaddr_in address;
+    int addrlen = sizeof(address);
+    char buffer[1024] = {0};
+
+    // 1. Создание сокета
+    server_fd = socket(AF_INET, SOCK_STREAM, 0);
+
+    // 2. Настройка адреса
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = INADDR_ANY; // принимать подключения с любого IP
+    address.sin_port = htons(PORT);       // порт 8080
+
+    // 3. Привязка к порту
+    bind(server_fd, (struct sockaddr*)&address, sizeof(address));
+
+    // 4. Начать прослушивание
+    listen(server_fd, 3);
+
+    cout << "Server started on port " << PORT << endl;
+
+    while (true) {
+        // 5. Принять подключение
+        client_socket = accept(server_fd, (struct sockaddr*)&address, (socklen_t*)&addrlen);
+
+        // 6. Получить данные от клиента
+        read(client_socket, buffer, 1024);
+
+        string sign(buffer);
+        cout << "Received sign: " << sign << endl;
+
+        // 7. Ответ клиенту (пока просто тест)
+        string response = "Server received your zodiac sign: " + sign;
+
+        send(client_socket, response.c_str(), response.length(), 0);
+
+        // 8. Закрыть соединение
+        close(client_socket);
+
+        memset(buffer, 0, sizeof(buffer));
+    }
+
+    return 0;
+}
