@@ -1,0 +1,73 @@
+#include <iostream>
+#include <string>
+#include <cstring>
+#include <curl/curl.h>
+#include <sys/socket.h>
+#include <arpa/inet.h>
+#include <unistd.h>
+
+using namespace std;
+
+string apiResponse;
+
+// Обработка ответа от API
+size_t WriteCallback(void* contents, size_t size, size_t nmemb, void* userp) {
+    apiResponse.append((char*)contents, size * nmemb);
+    return size * nmemb;
+}
+
+// Функция получения гороскопа
+string getHoroscope(string sign, string day) {
+    CURL* curl;
+    CURLcode res;
+
+    apiResponse = "";
+
+    curl = curl_easy_init();
+    if (curl) {
+        string url = "https://aztro.sameerkumar.website/?sign=" + sign + "&day=" + day;
+
+        curl_easy_setopt(curl, CURLOPT_URL, url.c_str());
+        curl_easy_setopt(curl, CURLOPT_POST, 1L);
+        curl_easy_setopt(curl, CURLOPT_WRITEFUNCTION, WriteCallback);
+
+        res = curl_easy_perform(curl);
+        curl_easy_cleanup(curl);
+    }
+
+    return apiResponse;
+}
+
+int main() {
+    int server_fd, new_socket;
+    struct sockaddr_in address;
+    char buffer[1024] = {0};
+
+    server_fd = socket(AF_INET, SOCK_STREAM, 0);
+
+    address.sin_family = AF_INET;
+    address.sin_addr.s_addr = INADDR_ANY;
+    address.sin_port = htons(8080);
+
+    bind(server_fd, (struct sockaddr*)&address, sizeof(address));
+    listen(server_fd, 3);
+
+    cout << "Server started..." << endl;
+
+    while (true) {
+        new_socket = accept(server_fd, NULL, NULL);
+        read(new_socket, buffer, 1024);
+
+        string sign(buffer);
+
+        string today = getHoroscope(sign, "today");
+        string tomorrow = getHoroscope(sign, "tomorrow");
+
+        string result = "TODAY:\n" + today + "\n\nTOMORROW:\n" + tomorrow;
+
+        send(new_socket, result.c_str(), result.length(), 0);
+        close(new_socket);
+    }
+
+    return 0;
+}
